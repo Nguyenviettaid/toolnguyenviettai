@@ -1,4 +1,4 @@
-const key='toolnguyenviettai-cham-cong-v1',files=['./','./index.html','./manifest.webmanifest','./icon192.png','./icon512.png','./icon180.png'].map(path=>new URL(path,self.registration.scope).pathname)
+const key='toolnguyenviettai-cham-cong-v2',files=['./','./index.html','./manifest.webmanifest','./icon192.png','./icon512.png','./icon180.png'].map(path=>new URL(path,self.registration.scope).pathname)
 self.addEventListener('install',event=>event.waitUntil(caches.open(key).then(c=>c.addAll(files)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()))
 self.addEventListener('fetch',e=>{

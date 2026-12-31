@@ -143,6 +143,7 @@ button.tcEdit,.matrix td:first-child button.tcEdit{height:auto;min-height:32px;f
 .ruleNote p{margin:4px 0}.evalForm ul,.policy ul{padding-left:21px}.evalForm li,.policy li{margin:5px 0}
 .evalForm .entryBox select{max-width:100%;text-overflow:ellipsis}
 @media(max-width:550px){.evalSwitch{padding:12px 10px 0;gap:4px}.evalSwitch button{font-size:14px;padding:10px 6px}}
+.evalIdentity{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;padding-bottom:8px}.evalIdentity strong{padding:3px 9px;background:#e8fbec;color:#075f58;border-radius:6px}.roleWarning{color:#ffe6ae;font-size:14px;margin-bottom:6px}#entryNotice{margin:10px 0;line-height:1.5}#entryNotice.danger{color:#a32920;font-weight:600}.entryBox input,.entryBox select{scroll-margin-top:175px}
 </style>
 <div id="warn"></div>
 <header><div class="bar"><div class="brand"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#08796b"/><path d="M8 11Q14 10 19 14V31Q14 27 8 28M32 11Q26 10 21 14V31Q26 27 32 28" fill="white"/><circle cx="20" cy="8" r="3" fill="#ffd389"/></svg>Sổ chấm công</div><button class="link" id="installBtn" onclick="installApp()">Cài ứng dụng</button><nav id="tabs"></nav><div class="avatar"><b>P</b><div>Cô Phương<small>Quản lý nhân sự</small></div></div></div></header>
@@ -223,7 +224,7 @@ function evaluationList(){
  return '<div class="evalSwitch">'+tabs+'</div><div class="row tools"><h2>Tháng '+labelMonth(m)+' · Đã đánh giá '+a.filter(r=>r.e).length+'/'+a.length+' người</h2><b>Thưởng nhóm '+money(sum(a,r=>r.merit))+'</b></div>'+
  '<section class="evalGroup"><h3>'+jobTitle(evalGroup)+'</h3>'+a.map(r=>{
  const v=r.e&&scoreOf(r.e)
- return '<div class="row evalRow"><div><b>'+esc(r.p.name)+'</b><small>'+gradeName(r.p)+' · '+esc(r.p.code)+(r.paid?' · Đã trả lương':'')+(r.e&&r.e.version!==2?' · Phiếu cũ':'')+'</small></div><div>'+(v?'<b>'+v.score+'/100 · '+v.rank+'</b><small>Thưởng '+v.percent+'% · '+money(r.merit)+'</small>':'Chưa đánh giá')+'</div><button class="'+(v||r.paid?'':'primary')+'" onclick="evaluatePerson('+r.p.id+')">'+(r.paid?'Xem':v?'Xem / sửa':'Đánh giá')+'</button></div>'
+ return '<div class="row evalRow"><div><b>'+esc(r.p.name)+'</b><small>'+jobTitle(r.e?.role||roleOf(r.p))+' · '+gradeName(r.p)+' · '+esc(r.p.code)+(r.e&&r.e.role!==roleOf(r.p)?' · Hồ sơ hiện tại: '+jobTitle(roleOf(r.p)):'')+(r.paid?' · Đã trả lương':'')+(r.e&&r.e.version!==2?' · Phiếu cũ':'')+'</small></div><div>'+(v?'<b>'+v.score+'/100 · '+v.rank+'</b><small>Thưởng '+v.percent+'% · '+money(r.merit)+'</small>':'Chưa đánh giá')+'</div><button class="'+(v||r.paid?'':'primary')+'" onclick="evaluatePerson('+r.p.id+')">'+(r.paid?'Xem':v?'Xem / sửa':'Đánh giá')+'</button></div>'
  }).join('')+(a.length?'':'<div class="empty">Chưa có người trong nhóm này. <button class="link" data-role="'+evalGroup+'" onclick="person(null,this.dataset.role)">Thêm '+jobTitle(evalGroup).toLowerCase()+'</button></div>')+'</section>'+handbook(evalGroup)+guide
 }
 function eventOptions(events,i){
@@ -243,48 +244,85 @@ function evaluatePerson(id){
  const html='<section class="full evalForm"><small>'+jobTitle(e.role)+' · '+gradeName(r.p)+' · '+esc(r.p.code)+'</small>'+(legacy?'<div class="note">Phiếu cũ giữ nguyên thang điểm và các mức trừ đã ghi. Sự việc thêm mới áp dụng mức trừ theo chức vụ.</div>':'')+'<div id="gradeBox" aria-live="polite"></div>'+
  '<div id="rubric">'+list.map(([name,desc],i)=>'<details><summary><b id="pts'+i+'"></b>'+ (i+1)+'. '+name+'</summary>'+ruleBody(e.role,i)+'</details>').join('')+'</div>'+
  '<details class="ruleSet"><summary>Hướng dẫn áp dụng tiêu chí 4, 5, 6</summary>'+rulesNote(e.role)+'</details><h3>Sự việc trong tháng</h3><div id="issueLog"></div>'+
- (r.paid?'': '<div class="entryBox">'+field('issueDate','Ngày xảy ra',today.startsWith(m)?today:m+'-01','date','min="'+m+'-01" max="'+monthDays().at(-1)+'"')+select('issueCriterion','Tiêu chí',0,labels)+select('issueType','Sự việc và điểm trừ',-1,eventOptions(incidents,0))+'<small id="issueDesc"></small><div id="manualIssue" hidden>'+select('issuePoints','Mức trừ',1,otherIssues.map(([n,t])=>[n,t+' (−'+n+')']))+'</div>'+'<div id="sessionRow" hidden>'+field('eventSession','Buổi / ca (để trống nếu chỉ có một buổi)','','text','maxlength="45" placeholder="Ví dụ Ca sáng"')+'<small id="sessionHelp"></small></div>'+field('issueNote','Chi tiết sự việc','','text','maxlength="240"')+'<button type="button" id="logIssue">Ghi sự việc</button></div>')+
+ (r.paid?'': '<div class="entryBox">'+field('issueDate','Ngày xảy ra',today.startsWith(m)?today:m+'-01','date','min="'+m+'-01" max="'+monthDays().at(-1)+'"')+select('issueCriterion','Tiêu chí',0,labels)+select('issueType','Sự việc và điểm trừ',-1,eventOptions(incidents,0))+'<small id="issueDesc"></small><div id="manualIssue" hidden>'+select('issuePoints','Mức trừ',1,otherIssues.map(([n,t])=>[n,t+' (−'+n+')']))+'</div>'+'<div id="sessionRow" hidden>'+field('eventSession','Buổi / ca (để trống nếu chỉ có một buổi)','','text','maxlength="45" placeholder="Ví dụ Ca sáng"')+'<small id="sessionHelp"></small></div>'+field('issueNote','Chi tiết sự việc','','text','maxlength="240"')+'<p id="entryNotice" class="sub" role="status"></p><div class="actions"><button type="button" id="logIssue">Ghi và nhập tiếp</button><button type="button" class="link" id="discardIssue">Bỏ nhập</button></div></div>')+
  '<label>Nhận xét và hướng cải thiện<textarea id="evalNote" rows="3" maxlength="2000" '+(r.paid?'readonly':'')+'>'+esc(e.note)+'</textarea></label><div class="row"><button type="button" id="printEval">In phiếu cá nhân</button><small>'+(r.paid?'Đã trả lương · Chỉ xem':'Lưu phiếu để cập nhật tiền thưởng.')+'</small></div></section>'
- modal(r.p.name+' · '+labelMonth(m),html,()=>{
+ modal(jobTitle(e.role)+' · '+r.p.name+' · '+labelMonth(m),html,()=>{
   if(r.paid)return $('modal').close()
-  if(num('issueType')!==-1||val('issueNote'))return alert('Còn sự việc chưa ghi. Bấm Ghi sự việc hoặc xóa nội dung đang nhập.')
+  if(!acceptDraft())return
   e.note=val('evalNote')
   commit(()=>{db.evals??={};db.evals[pk(id)]=e})
  },r.e&&!r.paid?()=>delete db.evals[pk(id)]:null,r.paid?'Đóng':'Lưu đánh giá')
  if(r.e&&!r.paid)$('del').textContent='Xóa đánh giá'
- function refresh(){
-  let v=scoreOf(e),cash=merit(e,r.base)
-  $('gradeBox').innerHTML='<div class="row"><b>'+v.score+'/100 · '+v.rank+'</b><b>Thưởng '+v.percent+'% · '+money(cash)+'</b></div><small>Tiền công gồm cả tăng ca '+money(r.base)+' · Thực nhận '+money(r.base+r.bonus+cash-r.deduct)+'</small>'+(v.score<70?'<b class="danger">Cần trao đổi và hướng dẫn cải thiện.</b>':'')
+ function refresh(view=e){
+  let v=scoreOf(view),cash=merit(view,r.base)
+  $('gradeBox').innerHTML='<div class="evalIdentity"><strong>'+jobTitle(e.role)+'</strong> '+esc(r.p.name)+' · '+labelMonth(m)+'</div>'+(e.role!==roleOf(r.p)?'<div class="roleWarning">Phiếu đã lưu dùng tiêu chí '+jobTitle(e.role)+'. Chức vụ trong hồ sơ hiện tại là '+jobTitle(roleOf(r.p))+'.</div>':'')+'<div class="row"><b>'+(view!==e?'Dự kiến · ':'')+v.score+'/100 · '+v.rank+'</b><b>Thưởng '+v.percent+'% · '+money(cash)+'</b></div><small>Tiền công gồm cả tăng ca '+money(r.base)+' · Thực nhận '+money(r.base+r.bonus+cash-r.deduct)+'</small>'+(v.score<70?'<b class="danger">Cần trao đổi và hướng dẫn cải thiện.</b>':'')
   v.scores.forEach((n,i)=>$('pts'+i).textContent=n+'/'+limits[i])
   $('issueLog').innerHTML=e.items.map((t,i)=>'<div class="row slot"><div>'+date(t.date)+' · '+esc(list[t.c][0])+' · <b class="danger">−'+t.points+'</b><small>'+esc(t.reason)+'</small></div>'+(r.paid?'':'<button type="button" id="dropIssue'+i+'">Bỏ</button>')+'</div>').join('')||'<small>Chưa ghi sự việc nào.</small>'
-  if(!r.paid)e.items.forEach((t,i)=>$('dropIssue'+i).onclick=()=>{e.items.splice(i,1);refresh()})
+  if(!r.paid)e.items.forEach((t,i)=>$('dropIssue'+i).onclick=()=>{e.items.splice(i,1);previewDraft()})
+ }
+ function pendingIssue(){
+  const j=num('issueType'),d=val('issueDate'),note=val('issueNote')
+  if(j===-1&&!note&&!val('eventSession'))return null
+  if(j===-1||(!incidents[j]&&j!==99))return {error:'Chọn sự việc tương ứng với chi tiết vừa nhập.',field:'issueType'}
+  if(!monthDays().includes(d))return {error:'Chọn ngày trong tháng '+labelMonth(m)+'.',field:'issueDate'}
+  if(j===99&&!note)return {error:'Nhập mô tả cho thiếu sót khác.',field:'issueNote'}
+  const [c,points,text]=j===99?[num('issueCriterion'),num('issuePoints'),otherIssues.find(t=>t[0]===num('issuePoints'))[1]]:incidents[j]
+  const tag=eventTag(j),session=tag?val('eventSession').toLowerCase():''
+  const reason=text+(session?' · '+session:'')+(note?' · '+note:'')
+  const sameText=t=>t.date===d&&t.c===c&&t.reason.toLowerCase().split(' / ').includes(reason.toLowerCase())
+  if(e.items.some(sameText))return {error:'Sự việc này đã có trong phiếu. Bấm Bỏ nhập để giữ một lần, hoặc ghi rõ ca khác.',field:'issueNote'}
+  const items=structuredClone(e.items)
+  const same=tag&&items.find(t=>t.tag===tag&&t.date===d&&t.session===session)
+  if(same){
+   if(tag==='arrival')return {error:'Buổi này đã ghi lỗi giờ đến. Bấm Bỏ nhập hoặc chọn buổi khác.',field:'eventSession'}
+   same.points=3;same.reason+=' / '+reason
+  }else items.push({c,points,date:d,reason,...(tag?{tag,session}:{})})
+  return {items,merged:!!same}
+ }
+ function clearInput(){
+  $('issueType').value='-1';$('issueNote').value='';$('eventSession').value=''
+  $('issueType').onchange()
+ }
+ function previewDraft(){
+  const draft=pendingIssue()
+  $('entryNotice').textContent=draft?.error||(draft?.merged?'Các lỗi vệ sinh cùng buổi được gộp thành 3 điểm trừ.':draft?'Bấm Lưu đánh giá để ghi luôn sự việc này.':'Chọn sự việc rồi bấm Lưu đánh giá. Nếu còn sự việc khác, bấm Ghi và nhập tiếp.')
+  $('entryNotice').className=draft?.error?'danger':'sub'
+  $('save').textContent=draft?.items?'Lưu đánh giá và sự việc':'Lưu đánh giá'
+  refresh(draft?.items?{...e,items:draft.items}:e)
+ }
+ function acceptDraft(required=false){
+  const draft=pendingIssue()
+  if(!draft&&!required)return true
+  if(!draft||draft.error){
+   const target=$(draft?.field||'issueType')
+   $('entryNotice').className='danger'
+   $('entryNotice').textContent=draft?.error||'Chọn sự việc cần ghi.'
+   target.focus();target.scrollIntoView?.({block:'center'});return false
+  }
+  e.items=draft.items
+  clearInput()
+  return true
  }
  if(!r.paid){
   $('issueCriterion').onchange=()=>{
    $('issueType').innerHTML=eventOptions(incidents,num('issueCriterion')).map(([k,t])=>'<option value="'+k+'">'+esc(t)+'</option>').join('')
    $('issueType').value='-1';$('issueType').onchange()
   }
-  $('issueType').onchange=()=>{const j=num('issueType');$('sessionRow').hidden=!eventTag(j);$('sessionHelp').textContent=eventTag(j)==='clean'?'Ghi cùng tên ca để gộp nhiều lỗi vệ sinh trong buổi đó thành 3 điểm.':'Chỉ ghi một lỗi giờ đến cho mỗi buổi.';$('manualIssue').hidden=j!==99;$('issueDesc').textContent=j===99?'Chọn tiêu chí, mức trừ và mô tả sự việc.':incidents[j]?.[2]||''}
-  $('logIssue').onclick=()=>{
-   const j=num('issueType'),d=val('issueDate'),note=val('issueNote')
-   if(j===-1||!monthDays().includes(d))return alert('Chọn sự việc và ngày trong tháng đang xem.')
-   if(j===99&&!note)return alert('Nhập mô tả thiếu sót khác.')
-   const [c,points,text]=j===99?[num('issueCriterion'),num('issuePoints'),otherIssues.find(t=>t[0]===num('issuePoints'))[1]]:incidents[j]
-   const tag=eventTag(j),session=tag?val('eventSession').toLowerCase():''
-   const reason=text+(session?' · '+session:'')+(note?' · '+note:'')
-   if(e.items.some(t=>t.date===d&&t.reason.toLowerCase()===reason.toLowerCase()))return alert('Sự việc này đã được ghi. Nếu là sự việc khác cùng ngày, hãy thêm chi tiết để phân biệt.')
-
-   if(tag){
-    const same=e.items.find(t=>t.tag===tag&&t.date===d&&t.session===session)
-    if(same){
-     if(tag==='arrival')return alert('Đã ghi lỗi giờ đến trong buổi này. Chỉ tính một lần. Nếu khác buổi, ghi rõ ca.')
-     same.points=3;same.reason+=' / '+reason
-    }else e.items.push({c,points,date:d,reason,tag,session})
-   }else e.items.push({c,points,date:d,reason})
-   $('issueType').value='-1';$('issueType').onchange();$('issueNote').value='';$('eventSession').value='';refresh()
+  $('issueType').onchange=()=>{
+   const j=num('issueType')
+   $('sessionRow').hidden=!eventTag(j)
+   if(!eventTag(j))$('eventSession').value=''
+   $('sessionHelp').textContent=eventTag(j)==='clean'?'Ghi cùng tên ca để gộp nhiều lỗi vệ sinh trong buổi đó thành 3 điểm.':'Chỉ ghi một lỗi giờ đến cho mỗi buổi.'
+   $('manualIssue').hidden=j!==99
+   $('issueDesc').textContent=j===99?'Chọn mức trừ và mô tả sự việc.':incidents[j]?.[2]||''
+   previewDraft()
   }
+  for(const key of ['issueDate','issuePoints','eventSession','issueNote'])$(key).oninput=previewDraft
+  $('logIssue').onclick=()=>acceptDraft(true)
+  $('discardIssue').onclick=clearInput
+  $('entryNotice').textContent='Chọn sự việc rồi bấm Lưu đánh giá. Nếu còn sự việc khác, bấm Ghi và nhập tiếp.'
  }
- $('printEval').onclick=()=>{
+ $('printEval').onclick=()=>{if(!r.paid&&!acceptDraft())return;
   const v=scoreOf(e)
   $('paper').innerHTML='<h2>Phiếu đánh giá · '+labelMonth(m)+'</h2><p>'+esc(r.p.name)+' · '+jobTitle(e.role)+' · '+gradeName(r.p)+'</p><table><tr><th>Tiêu chí</th><th>Điểm</th></tr>'+list.map(([name],i)=>'<tr><td>'+name+'</td><td>'+v.scores[i]+'/'+limits[i]+'</td></tr>').join('')+'</table><h2>'+v.score+'/100 · '+v.rank+' · Thưởng '+v.percent+'% × '+money(r.base)+' = '+money(merit(e,r.base))+'</h2>'+e.items.map(t=>'<p>'+date(t.date)+' · Tiêu chí '+(t.c+1)+' · −'+t.points+' · '+esc(t.reason)+'</p>').join('')+'<p style="white-space:pre-wrap;overflow-wrap:anywhere">Nhận xét và hướng cải thiện<br>'+esc(val('evalNote'))+'</p>'
   window.print()
